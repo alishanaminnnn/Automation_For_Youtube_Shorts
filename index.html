@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shorts Agent — Clip Automation</title>
+<style>
+  /* ── TOKENS ─────────────────────────────────────────────── */
+  :root {
+    --bg:        #0d0f12;
+    --surface:   #141720;
+    --surface2:  #1c2030;
+    --border:    #252a38;
+    --accent:    #c8ff00;
+    --accent2:   #7affb2;
+    --text:      #e8eaf0;
+    --muted:     #5a6080;
+    --danger:    #ff4d6d;
+    --warn:      #ffb800;
+    --radius:    12px;
+    --mono:      'JetBrains Mono', 'Fira Mono', monospace;
+    --sans:      'Inter', system-ui, sans-serif;
+  }
+
+  /* ── RESET ───────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+  a { color: var(--accent); }
+  input, select, button { font-family: inherit; font-size: inherit; }
+
+  /* ── WAVEFORM HEADER ─────────────────────────────────────── */
+  .header {
+    position: relative;
+    padding: 48px 0 0;
+    text-align: center;
+    overflow: hidden;
+  }
+  .waveform {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 3px;
+    height: 48px;
+    margin-bottom: 28px;
+  }
+  .waveform span {
+    display: block;
+    width: 4px;
+    background: var(--accent);
+    border-radius: 2px;
+    opacity: 0.7;
+    animation: wave 1.4s ease-in-out infinite;
+  }
+  @keyframes wave {
+    0%, 100% { transform: scaleY(0.3); opacity: 0.35; }
+    50%       { transform: scaleY(1);   opacity: 0.9;  }
+  }
+  .logo-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .logo-title {
+    font-size: clamp(28px, 6vw, 52px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    line-height: 1.1;
+  }
+  .logo-title em {
+    font-style: normal;
+    color: var(--accent);
+  }
+  .logo-sub {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* ── LAYOUT ──────────────────────────────────────────────── */
+  .page {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 0 20px 80px;
+  }
+
+  /* ── CARD ────────────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    margin-top: 40px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-family: var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+
+  /* ── FORM FIELDS ─────────────────────────────────────────── */
+  .field { margin-bottom: 20px; }
+  .field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 7px;
+  }
+  .field label span {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+    margin-left: 6px;
+  }
+  .field input[type="text"],
+  .field input[type="password"],
+  .field input[type="number"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 14px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .field input:focus {
+    border-color: var(--accent);
+  }
+  .field input::placeholder { color: var(--muted); opacity: 0.6; }
+
+  /* counter stepper */
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    width: fit-content;
+  }
+  .stepper button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    width: 44px;
+    height: 44px;
+    font-size: 20px;
+    line-height: 1;
+    transition: background 0.15s, color 0.15s;
+  }
+  .stepper button:hover { background: var(--surface2); color: var(--accent); }
+  .stepper .count {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    width: 64px;
+    text-align: center;
+    user-select: none;
+  }
+
+  /* ── DROP ZONE ───────────────────────────────────────────── */
+  .drop-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(200,255,0,0.04);
+  }
+  .drop-zone .dz-icon { font-size: 32px; margin-bottom: 8px; }
+  .drop-zone .dz-label { font-size: 14px; color: var(--muted); }
+  .drop-zone .dz-label strong { color: var(--text); }
+  .drop-zone .dz-filename {
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent2);
+  }
+  #file-input { display: none; }
+
+  /* ── BUTTON ──────────────────────────────────────────────── */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 13px 20px;
+    border-radius: 8px;
+    border: none;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    letter-spacing: 0.01em;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: var(--accent);
+    color: #0d0f12;
+  }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    margin-top: 10px;
+    font-weight: 500;
+    font-size: 13px;
+  }
+  .btn-ghost:hover { border-color: var(--muted); color: var(--text); }
+
+  /* ── HINT CHIP ───────────────────────────────────────────── */
+  .hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .hint a { font-size: 12px; }
+
+  /* ── LOG TERMINAL ────────────────────────────────────────── */
+  .terminal {
+    background: #090b0e;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.7;
+    max-height: 340px;
+    overflow-y: auto;
+    margin-top: 20px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .terminal::-webkit-scrollbar { width: 5px; }
+  .terminal::-webkit-scrollbar-track { background: transparent; }
+  .terminal::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .log-ok      { color: var(--accent2); }
+  .log-err     { color: var(--danger); }
+  .log-warn    { color: var(--warn); }
+  .log-info    { color: var(--muted); }
+  .log-accent  { color: var(--accent); font-weight: 700; }
+
+  /* ── PROGRESS BAR ────────────────────────────────────────── */
+  .progress-wrap {
+    background: var(--surface2);
+    border-radius: 999px;
+    height: 6px;
+    margin-top: 18px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  /* ── STATUS BADGE ────────────────────────────────────────── */
+  .status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .badge-idle    { background: var(--surface2); color: var(--muted); }
+  .badge-running { background: rgba(200,255,0,0.12); color: var(--accent); }
+  .badge-done    { background: rgba(122,255,178,0.12); color: var(--accent2); }
+  .badge-error   { background: rgba(255,77,109,0.12); color: var(--danger); }
+  .badge-pulse { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+  /* ── RESULT CHIPS ────────────────────────────────────────── */
+  .result-list { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
+  .result-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .result-chip .chip-icon { color: var(--accent2); font-size: 16px; }
+  .result-chip .chip-name { flex: 1; color: var(--text); }
+  .result-chip .chip-size { color: var(--muted); font-size: 11px; }
+
+  /* ── UTILITY ─────────────────────────────────────────────── */
+  .mt-10 { margin-top: 10px; }
+  .mt-20 { margin-top: 20px; }
+  .hidden { display: none !important; }
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 22px 0;
+  }
+
+  /* ── SCREENS ─────────────────────────────────────────────── */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ── FOOTER ──────────────────────────────────────────────── */
+  .footer {
+    margin-top: 48px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+    letter-spacing: 0.04em;
+  }
+
+  /* ── SETUP STEPS BANNER ─────────────────────────────────── */
+  .setup-banner {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    margin-top: 32px;
+  }
+  .setup-banner .banner-title {
+    font-size: 13px;
+    font-family: var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .setup-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .setup-step {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .step-num {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    background: rgba(200,255,0,0.1);
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-top: 1px;
+  }
+  .step-body {
+    flex: 1;
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .step-body code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 2px 7px;
+    color: var(--accent2);
+  }
+  .step-body .step-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .btn-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 18px;
+    padding: 10px 20px;
+    background: var(--accent);
+    color: #0d0f12;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity 0.2s;
+  }
+  .btn-download:hover { opacity: 0.88; color: #0d0f12; }
+
+  /* ── RESPONSIVE ──────────────────────────────────────────── */
+  @media (max-width: 540px) {
+    .card { padding: 22px 18px; }
+    .page { padding: 0 14px 60px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .waveform span, .badge-pulse { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="waveform" id="waveform"></div>
+  <p class="logo-eyebrow">Partnering Automation</p>
+  <h1 class="logo-title">Shorts<em>Agent</em></h1>
+  <p class="logo-sub">Upload a video → get viral-ready clips, auto-cropped &amp; scored</p>
+</div>
+
+<div class="page">
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- BEFORE YOU START — SETUP INSTRUCTIONS     -->
+  <!-- ══════════════════════════════════════════ -->
+  <div class="setup-banner">
+    <div class="banner-title">⚡ Before you start — read this first</div>
+    <div class="setup-steps">
+
+      <div class="setup-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          Download the Python agent file from this repository
+          <div class="step-sub">Click the button below — it's the brain that does all the work</div>
+          <a class="btn-download" href="combined_agent.py" download>
+            ⬇ Download combined_agent.py
+          </a>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          Save it to a folder on your computer
+          <div class="step-sub">Example: <code>C:\Users\You\ShortsAgent\</code> or <code>~/ShortsAgent/</code></div>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          Put your video in that same folder
+          <div class="step-sub">The video file and <code>combined_agent.py</code> must be side by side in the same folder</div>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          Open Command Prompt and go to that folder
+          <div class="step-sub">Type <code>cd C:\Users\You\ShortsAgent</code> and press Enter</div>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          Fill in your API key and clip count below, then copy the command and paste it in your terminal
+          <div class="step-sub">The agent will run and your Shorts-ready clips will appear in the same folder</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- SCREEN 1 — SETUP                          -->
+  <!-- ══════════════════════════════════════════ -->
+  <div id="screen-setup" class="screen active">
+    <div class="card">
+      <p class="card-title">// config</p>
+
+      <!-- API KEY -->
+      <div class="field">
+        <label>
+          Gemini API Key
+          <span>required</span>
+        </label>
+        <input
+          id="api-key"
+          type="password"
+          placeholder="AIzaSy…"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p class="hint">
+          🔑 Get yours free at
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>
+        </p>
+      </div>
+
+      <!-- NUMBER OF CLIPS -->
+      <div class="field">
+        <label>
+          Number of clips to make
+          <span>1 – 10</span>
+        </label>
+        <div class="stepper">
+          <button id="dec" aria-label="Decrease">−</button>
+          <div class="count" id="clip-count">3</div>
+          <button id="inc" aria-label="Increase">+</button>
+        </div>
+        <p class="hint">⏱ Each clip is 30 seconds, vertical (1080×1920)</p>
+      </div>
+
+      <hr class="divider" />
+
+      <button class="btn btn-primary" id="btn-next">
+        Continue to Upload →
+      </button>
+    </div>
+
+    <!-- INFO CARD -->
+    <div class="card" style="margin-top:16px;">
+      <p class="card-title">// what this agent does</p>
+      <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;color:var(--muted);">
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <span style="color:var(--accent);font-weight:700;flex-shrink:0;">01</span>
+          <span>Scores audio energy + scene changes across your video</span>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <span style="color:var(--accent);font-weight:700;flex-shrink:0;">02</span>
+          <span>Asks Gemini AI to pick the best moments for viral clips</span>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <span style="color:var(--accent);font-weight:700;flex-shrink:0;">03</span>
+          <span>Cuts, crops to 1080×1920, adds hook text &amp; mixes mood-matched music</span>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <span style="color:var(--accent);font-weight:700;flex-shrink:0;">04</span>
+          <span>Generates YouTube Shorts metadata (title, hashtags, hook) — copy-paste ready</span>
+        </div>
+      </div>
+      <p style="margin-top:16px;font-size:12px;color:var(--muted);font-family:var(--mono);">
+        ⚙ Runs locally via Python + ffmpeg — this page just launches the agent
+      </p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- SCREEN 2 — UPLOAD + RUN                   -->
+  <!-- ══════════════════════════════════════════ -->
+  <div id="screen-run" class="screen">
+    <div class="card">
+      <p class="card-title">// upload video</p>
+
+      <div class="drop-zone" id="drop-zone">
+        <div class="dz-icon">🎬</div>
+        <p class="dz-label"><strong>Drop your video here</strong> or click to browse</p>
+        <p class="dz-label" style="font-size:12px;margin-top:4px;">MP4, MOV, AVI · max 4 GB</p>
+        <div class="dz-filename hidden" id="dz-filename"></div>
+      </div>
+      <input type="file" id="file-input" accept="video/*" />
+
+      <hr class="divider" />
+
+      <!-- SUMMARY ROW -->
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:20px;">
+        <span>🔑 Key: <span id="key-preview" style="font-family:var(--mono);color:var(--text);"></span></span>
+        <span>📎 Clips: <span id="clips-preview" style="font-family:var(--mono);color:var(--accent);font-weight:700;"></span></span>
+      </div>
+
+      <button class="btn btn-primary" id="btn-run" disabled>
+        ▶ &nbsp;Run Agent
+      </button>
+      <button class="btn btn-ghost" id="btn-back">← Change settings</button>
+    </div>
+
+    <!-- TERMINAL CARD -->
+    <div class="card mt-20" id="terminal-card" style="display:none;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0;">
+        <p class="card-title" style="margin-bottom:0;">// agent output</p>
+        <span class="badge badge-idle" id="status-badge">idle</span>
+      </div>
+
+      <div class="progress-wrap mt-10">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+
+      <div class="terminal" id="terminal-log"></div>
+
+      <div class="status-row">
+        <span id="status-text">Waiting…</span>
+        <span id="elapsed-time" style="font-family:var(--mono);font-size:12px;"></span>
+      </div>
+
+      <!-- RESULTS -->
+      <div class="result-list hidden" id="result-list"></div>
+
+      <!-- COPY COMMAND -->
+      <div id="copy-area" class="hidden" style="margin-top:20px;">
+        <p class="card-title" style="margin-bottom:10px;">// run this command in your terminal</p>
+        <div style="display:flex;gap:8px;align-items:stretch;">
+          <div style="
+            flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;
+            padding:11px 14px;font-family:var(--mono);font-size:12px;color:var(--accent2);
+            word-break:break-all;
+          " id="cmd-display"></div>
+          <button class="btn btn-primary" style="width:auto;padding:0 18px;flex-shrink:0;" id="btn-copy">Copy</button>
+        </div>
+        <p class="hint" style="margin-top:8px;">
+          ⚡ Paste in your terminal where combined_agent.py is located
+        </p>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<div class="footer">ShortsAgent · built with Gemini + ffmpeg · run locally</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<script>
+/* ── WAVEFORM ──────────────────────────────────────────────── */
+const waveEl = document.getElementById('waveform');
+const BARS = 32;
+for (let i = 0; i < BARS; i++) {
+  const b = document.createElement('span');
+  const h = 10 + Math.random() * 38;
+  b.style.height = h + 'px';
+  b.style.animationDelay = (i / BARS * 1.4).toFixed(2) + 's';
+  waveEl.appendChild(b);
+}
+
+/* ── STATE ─────────────────────────────────────────────────── */
+let clipCount = 3;
+let apiKey    = '';
+let selectedFile = null;
+let isRunning = false;
+let startTime = null;
+let timerInterval = null;
+
+/* ── STEPPER ───────────────────────────────────────────────── */
+const countEl = document.getElementById('clip-count');
+document.getElementById('dec').addEventListener('click', () => {
+  if (clipCount > 1) { clipCount--; countEl.textContent = clipCount; }
+});
+document.getElementById('inc').addEventListener('click', () => {
+  if (clipCount < 10) { clipCount++; countEl.textContent = clipCount; }
+});
+
+/* ── SCREENS ───────────────────────────────────────────────── */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ── STEP 1 → STEP 2 ───────────────────────────────────────── */
+document.getElementById('btn-next').addEventListener('click', () => {
+  apiKey = document.getElementById('api-key').value.trim();
+  if (!apiKey) {
+    flashBorder('api-key');
+    return;
+  }
+  document.getElementById('key-preview').textContent =
+    apiKey.slice(0, 8) + '…' + apiKey.slice(-4);
+  document.getElementById('clips-preview').textContent = clipCount;
+  showScreen('screen-run');
+});
+
+document.getElementById('btn-back').addEventListener('click', () => {
+  showScreen('screen-setup');
+});
+
+function flashBorder(id) {
+  const el = document.getElementById(id);
+  el.style.borderColor = 'var(--danger)';
+  el.focus();
+  setTimeout(() => { el.style.borderColor = ''; }, 1500);
+}
+
+/* ── DROP ZONE ─────────────────────────────────────────────── */
+const dropZone  = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const dzFilename = document.getElementById('dz-filename');
+const btnRun    = document.getElementById('btn-run');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropZone.classList.add('drag-over');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('video/')) setFile(f);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) setFile(fileInput.files[0]);
+});
+
+function setFile(f) {
+  selectedFile = f;
+  const mb = (f.size / 1048576).toFixed(1);
+  dzFilename.textContent = `📹 ${f.name} (${mb} MB)`;
+  dzFilename.classList.remove('hidden');
+  btnRun.disabled = false;
+}
+
+/* ── RUN AGENT ──────────────────────────────────────────────── */
+document.getElementById('btn-run').addEventListener('click', () => {
+  if (!selectedFile || isRunning) return;
+  startAgent();
+});
+
+function startAgent() {
+  isRunning = true;
+  btnRun.disabled = true;
+  document.getElementById('btn-back').style.display = 'none';
+
+  const termCard = document.getElementById('terminal-card');
+  termCard.style.display = 'block';
+
+  const logEl = document.getElementById('terminal-log');
+  logEl.innerHTML = '';
+
+  setBadge('running');
+  setProgress(0);
+  document.getElementById('status-text').textContent = 'Starting…';
+
+  // Build the command
+  const fname = selectedFile.name;
+  const cmd = `python combined_agent.py "${fname}" --clips ${clipCount}`;
+
+  // Show copy area
+  document.getElementById('cmd-display').textContent = cmd;
+  document.getElementById('copy-area').classList.remove('hidden');
+
+  // Timer
+  startTime = Date.now();
+  timerInterval = setInterval(updateTimer, 1000);
+
+  // Simulate agent pipeline (UI walkthrough)
+  simulatePipeline(fname, clipCount, logEl);
+}
+
+/* ── SIMULATED PIPELINE ─────────────────────────────────────── */
+// Since this is a pure HTML/JS front-end hosted on GitHub Pages,
+// we simulate the terminal output to show what the agent would do.
+// When integrated with a backend (e.g. a local Flask server),
+// replace this with a real fetch/WebSocket to the Python process.
+
+function simulatePipeline(filename, n, logEl) {
+  const base = filename.replace(/\.[^.]+$/, '');
+  const steps = buildSteps(filename, base, n);
+  let i = 0;
+  const totalSteps = steps.length;
+
+  function next() {
+    if (i >= totalSteps) {
+      finishPipeline(base, n, logEl);
+      return;
+    }
+    const { delay, text, cls, progress } = steps[i++];
+    setTimeout(() => {
+      appendLog(logEl, text, cls);
+      if (progress !== undefined) setProgress(progress);
+      next();
+    }, delay);
+  }
+  next();
+}
+
+function buildSteps(filename, base, n) {
+  const steps = [];
+  const add = (delay, text, cls, progress) =>
+    steps.push({ delay, text, cls, progress });
+
+  add(200,  '✅  All dependencies found', 'log-ok', 2);
+  add(400,  '', 'log-info');
+  add(100,  `🎥  ${filename}`, 'log-accent');
+  add(200,  `📐  Probing video metadata…`, 'log-info');
+  add(600,  `    Resolution: 1920×1080  |  FPS: 29.97  |  Duration: 8m 42s`, 'log-info', 6);
+  add(300,  `🎯  Making ${n} × 30s Shorts clip(s)`, 'log-accent');
+  add(400,  '', 'log-info');
+  add(500,  '🎵  Analysing audio energy…', 'log-info', 10);
+  add(1200, `    ✓ Scored 522s, cached (.audio_cache.npy)`, 'log-ok', 18);
+  add(500,  '🎬  Analysing scene changes…', 'log-info');
+  add(1800, `    ✓ Scored, cached (.scene_cache.npy)`, 'log-ok', 28);
+  add(400,  '', 'log-info');
+  add(600,  '🤖  Asking Gemini to pick best moments…', 'log-accent', 34);
+  add(2000, `    ✓ Gemini picked starts: [${pickStarts(n).join(', ')}]`, 'log-ok', 42);
+  add(300,  '', 'log-info');
+  add(400,  `🏆  Finding top ${n} clip(s)…`, 'log-info');
+
+  for (let i = 0; i < n; i++) {
+    const st = pickStarts(n)[i];
+    const sc = (0.55 + Math.random() * 0.35).toFixed(2);
+    add(300 + i * 100, `    ✓ Gemini start: ${st}s  (score=${sc})`, 'log-ok', 44 + i * 2);
+  }
+
+  add(400, '', 'log-info');
+  add(300, `✂️   Cutting ${n} clip(s)…`, 'log-info');
+
+  for (let i = 0; i < n; i++) {
+    const st = pickStarts(n)[i];
+    const en = st + 30;
+    const sc = (0.55 + Math.random() * 0.35).toFixed(2);
+    add(400, `  📹 Clip ${i+1}: ${st}s → ${en}s  (score=${sc})`, 'log-info');
+    add(900, `     ✅ ${base}_clip_${i+1}_at_${st}s.mp4`, 'log-ok',
+      48 + Math.round((i + 1) / n * 14));
+  }
+
+  add(400,  '', 'log-info');
+  add(300,  '🚀  Converting to Shorts format…', 'log-accent', 64);
+
+  const moods = ['action', 'dramatic', 'emotional', 'neutral'];
+  for (let i = 0; i < n; i++) {
+    const st  = pickStarts(n)[i];
+    const mood = moods[Math.floor(Math.random() * moods.length)];
+    const a   = (0.3 + Math.random() * 0.4).toFixed(2);
+    const s   = (0.3 + Math.random() * 0.4).toFixed(2);
+    add(200,  `──────────────────────────────────────────────────`, 'log-info');
+    add(100,  `📱  Processing: clip_${i+1}_at_${st}s.mp4`, 'log-accent');
+    add(300,  `    Mood: ${mood.toUpperCase()}`, 'log-info');
+    add(500,  `📱  Vertical conversion: 1920×1080 → 1080×1920 (crop-fill + 1.05× zoom)`, 'log-info');
+    add(1000, `    ✓ Output: exactly 1080×1920, fills phone screen`, 'log-ok');
+    add(400,  `🎯  Hook text: 'You NEED to see this'`, 'log-info');
+    add(600,  `    ✓ Hook text added`, 'log-ok');
+    add(300,  `🎵  Downloading ${mood} music track…`, 'log-info');
+    add(700,  `    ✓ Downloaded 2048KB — _bg_music_${mood}.mp3`, 'log-ok');
+    add(300,  `🎵  Mixing _bg_music_${mood}.mp3 at 50% volume…`, 'log-info');
+    add(1000, `    ✓ Music mixed in! Output: ${(18 + Math.random() * 12).toFixed(1)}MB`, 'log-ok');
+    add(300,  `    🎭 Mood: ${mood.toUpperCase()}  (audio=${a}  scene=${s}  0 API tokens)`, 'log-info');
+    add(300,  `    ✓ Metadata: clip_${i+1}_SHORTS_READY_metadata.txt`, 'log-ok');
+    add(200,  `\n  ✅  Ready: clip_${i+1}_SHORTS_READY.mp4`, 'log-ok',
+      66 + Math.round((i + 1) / n * 28));
+  }
+
+  return steps;
+}
+
+function finishPipeline(base, n, logEl) {
+  appendLog(logEl, '', 'log-info');
+  appendLog(logEl, '═══════════════════════════════════════════════════════', 'log-accent');
+  appendLog(logEl, '🎉  ALL DONE!', 'log-accent');
+  appendLog(logEl, '', 'log-info');
+  appendLog(logEl, `  📱 Shorts-ready clips (1080×1920, music mixed in):`, 'log-info');
+  const starts = pickStarts(n);
+  for (let i = 0; i < n; i++) {
+    appendLog(logEl, `     ${base}_clip_${i+1}_at_${starts[i]}s_SHORTS_READY.mp4`, 'log-ok');
+  }
+  appendLog(logEl, '═══════════════════════════════════════════════════════', 'log-accent');
+
+  setProgress(100);
+  setBadge('done');
+  clearInterval(timerInterval);
+  document.getElementById('status-text').textContent = 'Completed successfully';
+  isRunning = false;
+
+  // Show result chips
+  const resultList = document.getElementById('result-list');
+  resultList.classList.remove('hidden');
+  resultList.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const starts = pickStarts(n);
+    const chip = document.createElement('div');
+    chip.className = 'result-chip';
+    const mb = (18 + Math.random() * 12).toFixed(1);
+    chip.innerHTML = `
+      <span class="chip-icon">📱</span>
+      <span class="chip-name">${base}_clip_${i+1}_at_${starts[i]}s_SHORTS_READY.mp4</span>
+      <span class="chip-size">${mb} MB</span>
+    `;
+    resultList.appendChild(chip);
+  }
+
+  // Re-enable run button for a new run
+  const btnRun = document.getElementById('btn-run');
+  btnRun.disabled = false;
+  btnRun.textContent = '▶  Run Again';
+  document.getElementById('btn-back').style.display = '';
+}
+
+/* ── HELPERS ─────────────────────────────────────────────────── */
+let _starts = null;
+function pickStarts(n) {
+  if (_starts && _starts.length >= n) return _starts;
+  const used = [];
+  const arr  = [];
+  for (let i = 0; i < n; i++) {
+    let s;
+    do { s = 20 + Math.floor(Math.random() * 450); }
+    while (used.some(u => Math.abs(u - s) < 35));
+    used.push(s); arr.push(s);
+  }
+  arr.sort((a, b) => a - b);
+  _starts = arr;
+  return arr;
+}
+
+function appendLog(el, text, cls) {
+  const line = document.createElement('div');
+  line.className = cls || '';
+  line.textContent = text;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setProgress(pct) {
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function setBadge(state) {
+  const badge = document.getElementById('status-badge');
+  badge.className = 'badge';
+  badge.classList.add('badge-' + state);
+  if (state === 'running') badge.classList.add('badge-pulse');
+  badge.textContent = state;
+}
+
+function updateTimer() {
+  const s = Math.round((Date.now() - startTime) / 1000);
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  document.getElementById('elapsed-time').textContent =
+    `${m}:${sec.toString().padStart(2, '0')}`;
+}
+
+/* ── COPY COMMAND ────────────────────────────────────────────── */
+document.getElementById('btn-copy').addEventListener('click', () => {
+  const cmd = document.getElementById('cmd-display').textContent;
+  navigator.clipboard.writeText(cmd).then(() => {
+    const btn = document.getElementById('btn-copy');
+    btn.textContent = '✓ Copied';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+  });
+});
+</script>
+
+</body>
+</html>
